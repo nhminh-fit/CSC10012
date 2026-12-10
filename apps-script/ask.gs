@@ -9,13 +9,18 @@
  *     Click Deploy, allow the permissions, copy the Web app URL (…/exec).
  *  4. Put that URL into ASK_URL in index.html.
  *
- * Every question is logged as a row in the "Questions" tab (no email is sent).
+ * Every question is logged as a row in the "Questions" tab (no email per question).
  * Reply to students from your own mailbox using the Email column.
+ *
+ * Daily reminder: in the Apps Script editor pick "setupDailyDigest" in the function
+ * menu and click Run (once). Every evening around 20:00 you get ONE email listing the
+ * questions that came in since the last reminder; no new questions → no email.
  * After editing this code: Deploy → Manage deployments → Edit → Version: New version.
  */
 
 const SHEET_NAME = 'Questions';
 const DAILY_CAP = 300; // max rows per day; extra submissions are dropped
+const DIGEST_HOUR = 20; // hour (0–23, Vietnam time) of the daily reminder
 
 function doPost(e) {
   try {
@@ -58,6 +63,49 @@ function doPost(e) {
   }
 }
 
+/** Run once from the editor to turn the daily reminder on (re-running is safe). */
+function setupDailyDigest() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'dailyDigest')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('dailyDigest').timeBased().everyDays(1).atHour(DIGEST_HOUR)
+    .inTimezone('Asia/Ho_Chi_Minh').create();
+  PropertiesService.getScriptProperties().setProperty('lastDigest', String(Date.now()));
+}
+
+/** Sends one email with the questions received since the previous reminder. */
+function dailyDigest() {
+  const props = PropertiesService.getScriptProperties();
+  const since = Number(props.getProperty('lastDigest') || 0);
+  const now = Date.now();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const rows = sheet_().getDataRange().getValues().slice(1)
+    .filter(r => r[0] instanceof Date && r[0].getTime() > since);
+  props.setProperty('lastDigest', String(now));
+  if (!rows.length) return;
+
+  const fmt = d => Utilities.formatDate(d, 'Asia/Ho_Chi_Minh', 'dd/MM HH:mm');
+  const short = s => { s = String(s).replace(/^'/, ''); return s.length > 140 ? s.slice(0, 140) + '…' : s; };
+  const n = rows.length;
+  const lines = rows.map(r => '• ' + fmt(r[0]) + ' · ' + short(r[1]) + ' · ' + short(r[3]) + '\n  ' + short(r[4]));
+  const html = rows.map(r =>
+    '<tr><td style="padding:6px 8px;color:#6e6e6e;white-space:nowrap;vertical-align:top">' + fmt(r[0]) +
+    '</td><td style="padding:6px 8px;vertical-align:top"><b>' + esc_(short(r[1])) + '</b> · ' + esc_(short(r[3])) +
+    '<br>' + esc_(short(r[4])) + '</td></tr>').join('');
+
+  MailApp.sendEmail({
+    to: Session.getEffectiveUser().getEmail(),
+    name: 'CSC10012 · Ask Ms. Minh',
+    subject: '[CSC10012] ' + n + ' new question' + (n > 1 ? 's' : '') + ' today',
+    body: n + ' new question(s) since the last reminder:\n\n' + lines.join('\n') + '\n\nOpen the sheet: ' + ss.getUrl(),
+    htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1e1e1e">' +
+      '<p><b>' + n + '</b> new question' + (n > 1 ? 's' : '') + ' since the last reminder.</p>' +
+      '<table style="border-collapse:collapse">' + html + '</table>' +
+      '<p><a href="' + ss.getUrl() + '" style="display:inline-block;background:#1561B8;color:#fff;' +
+      'padding:9px 16px;text-decoration:none;font-weight:bold">Open the sheet</a></p></div>'
+  });
+}
+
 function doGet() {
   return ContentService.createTextOutput('Ask Ms. Minh endpoint is running.');
 }
@@ -77,6 +125,9 @@ function sheet_() {
 
 // stop Sheets from treating text that starts with = + - @ as a formula
 function safe_(s) { return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; }
+function esc_(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 function clip_(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
