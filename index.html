@@ -66,25 +66,27 @@ render();
 #ask-fab:hover{background:#0f4f99}
 #ask-bar{flex:none;margin-left:auto;border:1px solid #c8c8c8;height:40px;padding:0 12px;background:#fff;color:#1561B8;font:600 14px "IBM Plex Mono",Consolas,monospace;cursor:pointer}
 #ask-bar:hover{background:#e8f2fc;border-color:#0078d4}
-#ask{position:fixed;right:18px;bottom:78px;z-index:95;width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 100px);overflow:auto;background:#fff;border:1px solid #c8c8c8;border-top:3px solid #0078d4;box-shadow:0 12px 40px rgba(0,0,0,.3);display:none;font-family:"IBM Plex Sans","Segoe UI",Arial,sans-serif;color:#1e1e1e}
-#ask.on{display:block}
+#ask{position:fixed;right:18px;bottom:18px;z-index:95;width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 36px);overflow:hidden;flex-direction:column;background:#fff;border:1px solid #c8c8c8;border-top:3px solid #0078d4;box-shadow:0 12px 40px rgba(0,0,0,.3);display:none;font-family:"IBM Plex Sans","Segoe UI",Arial,sans-serif;color:#1e1e1e}
+#ask.on{display:flex}
 #ask .ah{display:flex;justify-content:space-between;align-items:center;background:#f3f3f3;border-bottom:1px solid #e0e0e0;padding:8px 8px 8px 14px;font:600 15px "IBM Plex Mono",Consolas,monospace;color:#1561B8}
 #ask .ah button{border:0;background:none;font:600 22px/1 Arial,sans-serif;color:#6e6e6e;cursor:pointer;width:36px;height:36px}
 #ask .ah button:hover{background:#e8e8e8;color:#1e1e1e}
-#ask .ab{padding:12px 14px 14px}
+#ask .ab{padding:12px 14px 8px;overflow:auto;flex:1 1 auto;min-height:0}
+#ask .af{flex:none;padding:8px 14px 12px;border-top:1px solid #e0e0e0;background:#fff}
 #ask .intro{margin:0 0 10px;font-size:14px;color:#555}
 #ask label{display:block;font:500 13px "IBM Plex Mono",Consolas,monospace;color:#008000;margin:10px 0 4px}
 #ask label:before{content:"// "}
 #ask label i{font-style:normal;color:#c72e0f}
 #ask input,#ask select,#ask textarea{width:100%;padding:8px 10px;border:1px solid #8a8a8a;font:500 15px "IBM Plex Sans","Segoe UI",Arial,sans-serif;outline:none;background:#fff;color:#1e1e1e;border-radius:0}
-#ask textarea{min-height:110px;resize:vertical}
+#ask textarea{min-height:90px;resize:vertical}
 #ask input:focus,#ask select:focus,#ask textarea:focus{border-color:#0078d4;box-shadow:0 0 0 1px #0078d4}
 #ask .bad{border-color:#c72e0f!important;box-shadow:0 0 0 1px #c72e0f!important}
 #ask .hint{font:500 12px "IBM Plex Mono",Consolas,monospace;color:#6e6e6e;margin-top:3px;display:flex;justify-content:space-between}
 #ask .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-#ask .send{margin-top:14px;width:100%;background:#1561B8;color:#fff;border:0;padding:11px;font:600 15px "IBM Plex Mono",Consolas,monospace;cursor:pointer;min-height:44px}
+#ask .send{width:100%;background:#1561B8;color:#fff;border:0;padding:11px;font:600 15px "IBM Plex Mono",Consolas,monospace;cursor:pointer;min-height:44px}
 #ask .send:hover{background:#0f4f99}#ask .send:disabled{background:#9ab;cursor:default}
-#ask .msg{margin-top:10px;font-size:14px;min-height:1em}
+#ask .msg{margin-top:6px;font-size:14px}
+#ask .msg:empty{display:none}
 #ask .msg.err{color:#c72e0f}
 #ask .ok{text-align:center;padding:18px 6px 6px}
 #ask .ok .big{font-size:40px;color:#098658;line-height:1}
@@ -110,14 +112,16 @@ render();
       <textarea id="ask-text" maxlength="2000" placeholder="What would you like to ask?"></textarea>
       <div class="hint"><span>max 2000 characters</span><span id="ask-count">0/2000</span></div>
       <div class="hp" aria-hidden="true"><input id="ask-hp" tabindex="-1" autocomplete="off"></div>
-      <button class="send" type="submit" id="ask-send">Send</button>
-      <div class="msg" id="ask-msg" aria-live="polite"></div>
     </form>
     <div class="ok" id="ask-ok" style="display:none">
       <div class="big">✓</div>
       <p>Sent! Ms. Minh will reply to <b id="ask-okmail"></b>.</p>
       <button class="btn2" type="button" id="ask-again">Ask another question</button>
     </div>
+  </div>
+  <div class="af" id="ask-foot">
+    <button class="send" type="submit" form="ask-form" id="ask-send">Send</button>
+    <div class="msg" id="ask-msg" aria-live="polite"></div>
   </div>
 </div>
 <script>
@@ -135,7 +139,7 @@ render();
   const keep=()=>{try{localStorage.setItem(KK,JSON.stringify(mem));}catch(e){}};
 
   function open(topicIdx){
-    q('ask-form').style.display=''; q('ask-ok').style.display='none'; q('ask-msg').textContent=''; q('ask-msg').className='msg';
+    q('ask-form').style.display=''; q('ask-ok').style.display='none'; q('ask-foot').style.display=''; q('ask-msg').textContent=''; q('ask-msg').className='msg';
     const nm=(typeof S!=='undefined'&&S.cur)?S.cur:''; if(!q('ask-name').value) q('ask-name').value=nm||mem.name||'';
     if(!q('ask-mail').value) q('ask-mail').value=mem.mail||'';
     q('ask-topic').selectedIndex=topicIdx||0;
@@ -176,7 +180,7 @@ render();
       const j=await r.json(); if(!j.ok) throw new Error(j.error||'send failed');
       mem.name=d.name; mem.mail=d.email; mem.last=Date.now(); keep();
       q('ask-okmail').textContent=d.email;
-      form.style.display='none'; q('ask-ok').style.display='';
+      form.style.display='none'; q('ask-foot').style.display='none'; q('ask-ok').style.display='';
     }catch(err){
       msg.className='msg err'; msg.textContent='Could not send. Please try again in a few minutes; your message is still here.';
     }finally{btn.disabled=false; btn.textContent='Send';}
