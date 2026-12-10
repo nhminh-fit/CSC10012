@@ -160,6 +160,14 @@ render();
   q('bar').insertBefore(bb,q('home-btn')); q('home-btn').style.marginLeft='8px';
   bb.onclick=()=>open(typeof cur!=='undefined'?cur:0);
   const _o=openT, _h=goHome;
+
+  /* log each finished topic to the "Activity" tab of the same Sheet (fire-and-forget) */
+  window.addEventListener('message',e=>{const d=e.data; if(!d||!d.quizDone||!cur||!S.cur) return;
+    const c=document.querySelectorAll('.tree .card')[cur-1];
+    const topic=c?c.querySelector('.no').textContent+' · '+c.querySelector('.nm').textContent:String(cur);
+    try{fetch(ASK_URL,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({type:'result',name:S.cur,topic,right:d.right,n:d.n,score:d.score})}).catch(()=>{});}catch(err){}
+  });
   openT=function(n){_o(n); close();}; goHome=function(){_h(); close();};
 
   const mailOk=s=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);

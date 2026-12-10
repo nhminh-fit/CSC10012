@@ -12,6 +12,8 @@
  * Every question is logged as a row in the "Questions" tab (no email per question).
  * Reply to students from your own mailbox using the Email column.
  *
+ * Each finished quiz topic is logged in the "Activity" tab (name, topic, right/total, score).
+ *
  * Daily reminder: in the Apps Script editor pick "setupDailyDigest" in the function
  * menu and click Run (once). Every evening around 20:00 you get ONE email listing the
  * questions that came in since the last reminder; no new questions → no email.
@@ -19,12 +21,15 @@
  */
 
 const SHEET_NAME = 'Questions';
+const ACTIVITY_SHEET = 'Activity';
+const ACTIVITY_DAILY_CAP = 5000; // max quiz-result rows per day
 const DAILY_CAP = 300; // max rows per day; extra submissions are dropped
 const DIGEST_HOUR = 20; // hour (0–23, Vietnam time) of the daily reminder
 
 function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents || '{}');
+    if (d.type === 'result') return logResult_(d);
     if (d.hp) return out_({ ok: true }); // honeypot filled → bot, pretend success
 
     const name = clip_(d.name, 80);
@@ -104,6 +109,35 @@ function dailyDigest() {
       '<p><a href="' + ss.getUrl() + '" style="display:inline-block;background:#1561B8;color:#fff;' +
       'padding:9px 16px;text-decoration:none;font-weight:bold">Open the sheet</a></p></div>'
   });
+}
+
+/** One row per finished topic: time, name, topic, right/n, score. */
+function logResult_(d) {
+  const name = clip_(d.name, 80), topic = clip_(d.topic, 60);
+  const right = Number(d.right), n = Number(d.n), score = Number(d.score);
+  if (!name || !topic || !isFinite(right) || !isFinite(n) || n <= 0 || n > 200 || right < 0 || right > n) {
+    return out_({ ok: false, error: 'invalid input' });
+  }
+  const cache = CacheService.getScriptCache();
+  const day = 'act_' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyyMMdd');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const used = Number(cache.get(day) || 0);
+    if (used >= ACTIVITY_DAILY_CAP) return out_({ ok: false, error: 'daily limit' });
+    cache.put(day, String(used + 1), 21600);
+    let sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACTIVITY_SHEET);
+    if (!sh) {
+      sh = SpreadsheetApp.getActiveSpreadsheet().insertSheet(ACTIVITY_SHEET);
+      sh.appendRow(['Time', 'Name / Student ID', 'Topic', 'Right', 'Total', 'Result', 'Score']);
+      sh.setFrozenRows(1);
+      sh.getRange('A1:G1').setFontWeight('bold');
+    }
+    sh.appendRow([new Date(), safe_(name), safe_(topic), right, n, "'" + right + '/' + n, isFinite(score) ? score : '']);
+  } finally {
+    lock.releaseLock();
+  }
+  return out_({ ok: true });
 }
 
 function doGet() {
