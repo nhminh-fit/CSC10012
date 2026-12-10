@@ -59,4 +59,129 @@ window.addEventListener('message',e=>{const d=e.data; if(!d||!d.quizDone||!cur) 
 function resetAll(){if(!S.cur) return; ask('Delete all saved results of "'+S.cur+'" on this device?','Delete',()=>{delete S.p[S.cur]; save(); render();});}
 function ask(t,ok,cb){const m=document.getElementById('mb');document.getElementById('mt').textContent=t;const y=document.getElementById('my');y.textContent=ok;m.classList.add('on');const close=()=>m.classList.remove('on');document.getElementById('mn').onclick=close;m.onclick=e=>{if(e.target===m)close();};y.onclick=()=>{close();cb();};y.focus();}
 render();
-</script></body></html>
+</script>
+<style>
+/* ===== Ask Ms. Minh ===== */
+#ask-fab{position:fixed;right:18px;bottom:18px;z-index:90;background:#1561B8;color:#fff;border:0;padding:12px 18px;font:600 15px "IBM Plex Mono",Consolas,monospace;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.25);min-height:48px}
+#ask-fab:hover{background:#0f4f99}
+#ask-bar{flex:none;margin-left:auto;border:1px solid #c8c8c8;height:40px;padding:0 12px;background:#fff;color:#1561B8;font:600 14px "IBM Plex Mono",Consolas,monospace;cursor:pointer}
+#ask-bar:hover{background:#e8f2fc;border-color:#0078d4}
+#ask{position:fixed;right:18px;bottom:78px;z-index:95;width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 100px);overflow:auto;background:#fff;border:1px solid #c8c8c8;border-top:3px solid #0078d4;box-shadow:0 12px 40px rgba(0,0,0,.3);display:none;font-family:"IBM Plex Sans","Segoe UI",Arial,sans-serif;color:#1e1e1e}
+#ask.on{display:block}
+#ask .ah{display:flex;justify-content:space-between;align-items:center;background:#f3f3f3;border-bottom:1px solid #e0e0e0;padding:8px 8px 8px 14px;font:600 15px "IBM Plex Mono",Consolas,monospace;color:#1561B8}
+#ask .ah button{border:0;background:none;font:600 22px/1 Arial,sans-serif;color:#6e6e6e;cursor:pointer;width:36px;height:36px}
+#ask .ah button:hover{background:#e8e8e8;color:#1e1e1e}
+#ask .ab{padding:12px 14px 14px}
+#ask .intro{margin:0 0 10px;font-size:14px;color:#555}
+#ask label{display:block;font:500 13px "IBM Plex Mono",Consolas,monospace;color:#008000;margin:10px 0 4px}
+#ask label:before{content:"// "}
+#ask label i{font-style:normal;color:#c72e0f}
+#ask input,#ask select,#ask textarea{width:100%;padding:8px 10px;border:1px solid #8a8a8a;font:500 15px "IBM Plex Sans","Segoe UI",Arial,sans-serif;outline:none;background:#fff;color:#1e1e1e;border-radius:0}
+#ask textarea{min-height:110px;resize:vertical}
+#ask input:focus,#ask select:focus,#ask textarea:focus{border-color:#0078d4;box-shadow:0 0 0 1px #0078d4}
+#ask .bad{border-color:#c72e0f!important;box-shadow:0 0 0 1px #c72e0f!important}
+#ask .hint{font:500 12px "IBM Plex Mono",Consolas,monospace;color:#6e6e6e;margin-top:3px;display:flex;justify-content:space-between}
+#ask .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#ask .send{margin-top:14px;width:100%;background:#1561B8;color:#fff;border:0;padding:11px;font:600 15px "IBM Plex Mono",Consolas,monospace;cursor:pointer;min-height:44px}
+#ask .send:hover{background:#0f4f99}#ask .send:disabled{background:#9ab;cursor:default}
+#ask .msg{margin-top:10px;font-size:14px;min-height:1em}
+#ask .msg.err{color:#c72e0f}
+#ask .ok{text-align:center;padding:18px 6px 6px}
+#ask .ok .big{font-size:40px;color:#098658;line-height:1}
+#ask .ok p{margin:10px 0 16px;font-size:15px}
+#ask .ok .btn2{border:1px solid #c8c8c8;background:#fff;padding:9px 14px;font:600 14px "IBM Plex Mono",Consolas,monospace;cursor:pointer}
+#ask .ok .btn2:hover{background:#e8f2fc}
+#ask .demo{margin-top:8px;font:500 12px "IBM Plex Mono",Consolas,monospace;color:#a31515}
+@media(max-width:600px){#ask{right:0;left:0;bottom:0;width:auto;max-width:none;max-height:88vh}#ask-fab{right:12px;bottom:12px}#ask-bar .t{display:none}}
+</style>
+<button id="ask-fab" type="button" aria-haspopup="dialog">💬 Ask Ms. Minh</button>
+<div id="ask" role="dialog" aria-label="Ask Ms. Minh">
+  <div class="ah"><span>Ask Ms. Minh</span><button type="button" id="ask-x" aria-label="Close">×</button></div>
+  <div class="ab">
+    <form id="ask-form" novalidate>
+      <p class="intro">Stuck on a quiz question, confused about a topic, or have feedback? Send it here and Ms. Minh will reply by email.</p>
+      <label for="ask-name">Name / Student ID <i>*</i></label>
+      <input id="ask-name" maxlength="80" placeholder="25120001 Nguyen Van A" autocomplete="name">
+      <label for="ask-mail">Your email <i>*</i></label>
+      <input id="ask-mail" type="email" maxlength="120" placeholder="so Ms. Minh can reply to you" autocomplete="email">
+      <label for="ask-topic">Topic</label>
+      <select id="ask-topic"></select>
+      <label for="ask-text">Message <i>*</i></label>
+      <textarea id="ask-text" maxlength="2000" placeholder="What would you like to ask?"></textarea>
+      <div class="hint"><span>max 2000 characters</span><span id="ask-count">0/2000</span></div>
+      <div class="hp" aria-hidden="true"><input id="ask-hp" tabindex="-1" autocomplete="off"></div>
+      <button class="send" type="submit" id="ask-send">Send</button>
+      <div class="msg" id="ask-msg" aria-live="polite"></div>
+    </form>
+    <div class="ok" id="ask-ok" style="display:none">
+      <div class="big">✓</div>
+      <p>Sent! Ms. Minh will reply to <b id="ask-okmail"></b>.</p>
+      <button class="btn2" type="button" id="ask-again">Ask another question</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  /* URL of the Google Apps Script web app (Deploy → Web app → URL). Empty = the Ask widget stays hidden. */
+  const ASK_URL='';
+  const COOLDOWN=30, KK='csc10012_ask_v1';
+  const q=id=>document.getElementById(id);
+  if(!ASK_URL){q('ask-fab').remove(); q('ask').remove(); return;}
+  const box=q('ask'), fab=q('ask-fab'), form=q('ask-form');
+  const topics=[...document.querySelectorAll('.tree .card')].map(c=>c.querySelector('.no').textContent+' · '+c.querySelector('.nm').textContent);
+  q('ask-topic').innerHTML='<option value="General">General / feedback</option>'+topics.map(t=>'<option></option>').join('');
+  [...q('ask-topic').options].slice(1).forEach((o,i)=>{o.value=o.textContent=topics[i];});
+  let mem={}; try{mem=JSON.parse(localStorage.getItem(KK)||'{}');}catch(e){}
+  const keep=()=>{try{localStorage.setItem(KK,JSON.stringify(mem));}catch(e){}};
+
+  function open(topicIdx){
+    q('ask-form').style.display=''; q('ask-ok').style.display='none'; q('ask-msg').textContent=''; q('ask-msg').className='msg';
+    const nm=(typeof S!=='undefined'&&S.cur)?S.cur:''; if(!q('ask-name').value) q('ask-name').value=nm||mem.name||'';
+    if(!q('ask-mail').value) q('ask-mail').value=mem.mail||'';
+    q('ask-topic').selectedIndex=topicIdx||0;
+    box.classList.add('on'); fab.style.display='none';
+    (q('ask-name').value?(q('ask-mail').value?q('ask-text'):q('ask-mail')):q('ask-name')).focus();
+  }
+  function close(){box.classList.remove('on'); syncFab();}
+  function syncFab(){fab.style.display=(q('play').style.display==='flex'||box.classList.contains('on'))?'none':'';}
+  fab.onclick=()=>open(0);
+  q('ask-x').onclick=close;
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('on')) close();});
+  q('ask-again').onclick=()=>{q('ask-text').value=''; q('ask-count').textContent='0/2000'; open(q('ask-topic').selectedIndex);};
+  q('ask-text').oninput=()=>{q('ask-count').textContent=q('ask-text').value.length+'/2000';};
+  ['ask-name','ask-mail','ask-text'].forEach(id=>q(id).addEventListener('input',()=>q(id).classList.remove('bad')));
+
+  /* "Ask" button in the quiz top bar, topic pre-selected */
+  const bb=document.createElement('button'); bb.id='ask-bar'; bb.type='button'; bb.innerHTML='💬<span class="t"> Ask Ms. Minh</span>'; bb.title='Ask Ms. Minh';
+  q('bar').insertBefore(bb,q('home-btn')); q('home-btn').style.marginLeft='8px';
+  bb.onclick=()=>open(typeof cur!=='undefined'?cur:0);
+  const _o=openT, _h=goHome;
+  openT=function(n){_o(n); close();}; goHome=function(){_h(); close();};
+
+  const mailOk=s=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const msg=q('ask-msg'); msg.className='msg';
+    const d={name:q('ask-name').value.trim(), email:q('ask-mail').value.trim(), topic:q('ask-topic').value, message:q('ask-text').value.trim(), page:location.href, hp:q('ask-hp').value};
+    let bad=null;
+    if(!d.message){q('ask-text').classList.add('bad'); bad=q('ask-text');}
+    if(!mailOk(d.email)){q('ask-mail').classList.add('bad'); bad=q('ask-mail');}
+    if(!d.name){q('ask-name').classList.add('bad'); bad=q('ask-name');}
+    if(bad){msg.className='msg err'; msg.textContent=!d.name?'Please enter your name / student ID.':!mailOk(d.email)?'Please enter a valid email so Ms. Minh can reply.':'Please write your message.'; bad.focus(); return;}
+    const wait=Math.ceil(((mem.last||0)+COOLDOWN*1000-Date.now())/1000);
+    if(wait>0){msg.className='msg err'; msg.textContent='You just sent a message. Please wait '+wait+'s before sending another.'; return;}
+    const btn=q('ask-send'); btn.disabled=true; btn.textContent='Sending...';
+    try{
+      const r=await fetch(ASK_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(d)});
+      const j=await r.json(); if(!j.ok) throw new Error(j.error||'send failed');
+      mem.name=d.name; mem.mail=d.email; mem.last=Date.now(); keep();
+      q('ask-okmail').textContent=d.email;
+      form.style.display='none'; q('ask-ok').style.display='';
+    }catch(err){
+      msg.className='msg err'; msg.textContent='Could not send. Please try again in a few minutes; your message is still here.';
+    }finally{btn.disabled=false; btn.textContent='Send';}
+  };
+})();
+</script>
+
+</body></html>
