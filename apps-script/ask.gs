@@ -9,13 +9,13 @@
  *     Click Deploy, allow the permissions, copy the Web app URL (…/exec).
  *  4. Put that URL into ASK_URL in index.html.
  *
- * Every question is emailed to the account that deployed this script
- * (Reply-To = the student's email) and logged as a row in the "Questions" tab.
+ * Every question is logged as a row in the "Questions" tab (no email is sent).
+ * Reply to students from your own mailbox using the Email column.
  * After editing this code: Deploy → Manage deployments → Edit → Version: New version.
  */
 
 const SHEET_NAME = 'Questions';
-const SEND_TO = ''; // leave empty to send to the deploying account
+const DAILY_CAP = 300; // max rows per day; extra submissions are dropped
 
 function doPost(e) {
   try {
@@ -36,33 +36,20 @@ function doPost(e) {
     if (cache.get(key)) return out_({ ok: false, error: 'too fast' });
     cache.put(key, '1', 20);
 
+    // global cap per day (limits damage if the URL is abused)
+    const day = 'day_' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyyMMdd');
+    const used = Number(cache.get(day) || 0);
+    if (used >= DAILY_CAP) return out_({ ok: false, error: 'daily limit' });
+    cache.put(day, String(used + 1), 21600);
+
     const now = new Date();
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
-      sheet_().appendRow([now, name, email, topic, message, 'new']);
+      sheet_().appendRow([now, safe_(name), safe_(email), safe_(topic), safe_(message), 'new']);
     } finally {
       lock.releaseLock();
     }
-
-    const to = SEND_TO || Session.getEffectiveUser().getEmail();
-    const when = Utilities.formatDate(now, 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm');
-    MailApp.sendEmail({
-      to: to,
-      replyTo: email,
-      name: 'CSC10012 · Ask Ms. Minh',
-      subject: '[CSC10012] ' + topic + ' · ' + name,
-      body: 'From: ' + name + ' <' + email + '>\nTopic: ' + topic + '\nTime: ' + when +
-            '\n\n' + message + '\n\n(Reply to this email to answer the student.)',
-      htmlBody:
-        '<div style="font-family:Arial,sans-serif;font-size:14px;color:#1e1e1e">' +
-        '<p style="margin:0 0 4px"><b>From:</b> ' + esc_(name) + ' &lt;' + esc_(email) + '&gt;</p>' +
-        '<p style="margin:0 0 4px"><b>Topic:</b> ' + esc_(topic) + '</p>' +
-        '<p style="margin:0 0 12px;color:#6e6e6e"><b>Time:</b> ' + when + '</p>' +
-        '<div style="border-left:3px solid #1561B8;padding:8px 12px;background:#f3f6fb;white-space:pre-wrap">' +
-        esc_(message) + '</div>' +
-        '<p style="color:#6e6e6e;font-size:12px">Reply to this email to answer the student.</p></div>'
-    });
 
     return out_({ ok: true });
   } catch (err) {
@@ -88,10 +75,9 @@ function sheet_() {
   return sh;
 }
 
+// stop Sheets from treating text that starts with = + - @ as a formula
+function safe_(s) { return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; }
 function clip_(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
-function esc_(s) {
-  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
