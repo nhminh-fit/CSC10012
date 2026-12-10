@@ -123,7 +123,7 @@ render();
 <script>
 (function(){
   /* URL of the Google Apps Script web app (Deploy → Web app → URL). Empty = the Ask widget stays hidden. */
-  const ASK_URL='';
+  const ASK_URL='https://script.google.com/macros/s/AKfycbyJ0hHdENd6fBV-OcObssnNXnWFsQTZSlHPjJLI5bkWQ514j_IczadnI6uzBDXvQifrMA/exec';
   const COOLDOWN=30, KK='csc10012_ask_v1';
   const q=id=>document.getElementById(id);
   if(!ASK_URL){q('ask-fab').remove(); q('ask').remove(); return;}
